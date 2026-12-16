@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIC Task Board — read-only escrow tasks on Base</title>
+<meta name="description" content="Read-only board for the SICEscrow contract on Base mainnet. No wallet, no keys, no backend.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M9 21.5c1.2 1.6 3.4 2.5 6 2.5 3.9 0 6.5-1.9 6.5-4.9 0-6.8-12.4-3.4-12.4-8.2 0-2.7 2.5-4.6 6.1-4.6 2.3 0 4.3.8 5.5 2.2' fill='none' stroke='%2338e1c6' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">S</span>
+      <div>
+        <h1>SIC Task Board</h1>
+        <p class="tagline">Read-only view of the SICEscrow contract on Base mainnet</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="live-badge" class="live-badge" title="Data source status">
+        <span class="live-dot" aria-hidden="true"></span><span id="live-text">Connecting…</span>
+      </span>
+      <button id="refresh-btn" class="btn btn-ghost" type="button">↻ Refresh</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="contract-bar" aria-label="Contract">
+    <div class="contract-main">
+      <span class="label">Contract</span>
+      <a id="contract-link" class="mono contract-addr" href="#" target="_blank" rel="noopener noreferrer">—</a>
+      <button id="copy-contract" class="copy-btn" type="button" title="Copy contract address" aria-label="Copy contract address">⧉</button>
+      <span id="contract-version" class="version-chip" hidden></span>
+    </div>
+    <div class="contract-meta">
+      <span id="block-info" class="meta-item">Block —</span>
+      <span id="rpc-info" class="meta-item">RPC —</span>
+      <span class="meta-item readonly-note">No wallet · no keys · no backend</span>
+    </div>
+  </section>
+
+  <div id="error-banner" class="error-banner" role="alert" hidden>
+    <div>
+      <strong id="error-title">Could not reach Base RPC.</strong>
+      <span id="error-detail"></span>
+      <span id="error-snapshot-note"></span>
+    </div>
+    <button id="error-retry" class="btn btn-small" type="button">Retry</button>
+  </div>
+
+  <section class="stats" aria-label="Summary">
+    <article class="stat"><span class="stat-value" id="stat-total">—</span><span class="stat-label">Total tasks</span></article>
+    <article class="stat stat-open"><span class="stat-value" id="stat-open">—</span><span class="stat-label">Open now</span></article>
+    <article class="stat"><span class="stat-value" id="stat-escrowed">—</span><span class="stat-label">USDC in escrow</span></article>
+    <article class="stat"><span class="stat-value" id="stat-completed">—</span><span class="stat-label">Completed</span></article>
+  </section>
+
+  <section class="toolbar" aria-label="Filter tasks">
+    <div id="filters" class="filters" role="group" aria-label="Filter by status"></div>
+    <label class="search-box">
+      <span class="sr-only">Search by task id, address or hash</span>
+      <input id="search" type="search" placeholder="Search id, address, hash…" autocomplete="off" spellcheck="false">
+    </label>
+  </section>
+
+  <p id="board-status" class="board-status" aria-live="polite">Loading tasks from Base…</p>
+
+  <section id="task-grid" class="task-grid" aria-label="Tasks"></section>
+
+  <div id="empty-state" class="empty-state" hidden>
+    <p class="empty-title">No tasks match this view.</p>
+    <p id="empty-detail">Try another status filter.</p>
+  </div>
+
+  <details class="settings">
+    <summary>RPC settings</summary>
+    <div class="settings-body">
+      <p>
+        Reads go to a public Base RPC. The default endpoint is tried first, then the
+        fallbacks, with bounded retries. You can point the board at your own endpoint —
+        it is only ever sent read-only <code>eth_call</code> / <code>eth_getLogs</code> requests,
+        and it is stored only in this browser. You can also pass <code>?rpc=https://…</code>
+        in the URL.
+      </p>
+      <form id="rpc-form">
+        <label for="rpc-input">Custom RPC URL</label>
+        <div class="rpc-row">
+          <input id="rpc-input" type="url" inputmode="url" placeholder="https://mainnet.base.org" spellcheck="false">
+          <button class="btn" type="submit">Use &amp; reload</button>
+          <button class="btn btn-ghost" type="button" id="rpc-reset">Reset</button>
+        </div>
+        <p id="rpc-error" class="rpc-error" role="alert" hidden></p>
+      </form>
+      <p class="settings-note" id="rpc-list-note"></p>
+    </div>
+  </details>
+
+  <section class="how-it-works">
+    <h2>How to read this board</h2>
+    <ul>
+      <li><strong>Open</strong> tasks are claimable on-chain; <strong>Assigned / Submitted / Disputed</strong> are in flight; <strong>Accepted / Resolved / Refunded / Cancelled</strong> are settled.</li>
+      <li>Amounts are USDC (6 decimals). For settled tasks the contract clears the escrow balance, so the board recovers the <em>original budget</em> from the <code>TaskPosted</code> event and labels it as such. If the RPC will not serve that event history, the card says so instead of showing a misleading 0.</li>
+      <li>Every refresh pins all reads to a single block and batches them into as few JSON-RPC requests as possible, so the public RPC is not hammered.</li>
+      <li>This page never asks for a wallet, keys or signatures. Anything that does is not this board.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <span>SIC task board · static, zero-dependency, MIT licensed</span>
+    <span>
+      <a href="https://github.com/siccfo/sic-escrow" target="_blank" rel="noopener noreferrer">sic-escrow on GitHub</a>
+      · <a id="footer-basescan" href="#" target="_blank" rel="noopener noreferrer">Contract on BaseScan</a>
+    </span>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
