@@ -685,16 +685,16 @@
         setLive("live", "Live · Base mainnet");
         render();
       }, function (err) {
-        els.errorBanner.hidden = false;
-        els.errorTitle.textContent = "Could not reach Base RPC.";
-        els.errorDetail.textContent = " " + (err && err.message ? err.message : String(err)) + ".";
         if (state.board) {
-          els.errorSnapshot.textContent =
-            " Showing the last complete snapshot from block " +
-            state.board.blockNumber.toLocaleString("en-US") + ".";
-          setLive("stale", "Stale snapshot");
+          // A failed refresh must not look like a broken board when a
+          // complete snapshot is already on screen: keep it, mark stale.
+          els.errorBanner.hidden = true;
+          setLive("stale", "Stale snapshot · refresh failed");
           render();
         } else {
+          els.errorBanner.hidden = false;
+          els.errorTitle.textContent = "Could not reach Base RPC.";
+          els.errorDetail.textContent = " " + (err && err.message ? err.message : String(err)) + ".";
           els.errorSnapshot.textContent = " Check your connection or set a custom RPC below.";
           setLive("error", "RPC unreachable");
           els.grid.innerHTML = "";
